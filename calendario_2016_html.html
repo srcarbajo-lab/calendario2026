@@ -1,0 +1,331 @@
+<div id="sp-calendar-wrapper">
+    <style>
+        /* Scoped Styles para no afectar al resto de SharePoint */
+        #sp-calendar-wrapper {
+            font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            box-sizing: border-box;
+            color: #333;
+        }
+
+        #sp-calendar-wrapper * {
+            box-sizing: border-box;
+        }
+
+        /* Variables CSS locales */
+        #sp-calendar-wrapper {
+            --c-nacional: #e63d2e;
+            --c-barcelona: #e67e22;
+            --c-madrid: #d32f2f;
+            --c-malaga: #2c3e50;
+            --c-oviedo: #5d6dbe;
+            --c-sevilla: #f1c40f;
+        }
+
+        /* Layout Principal */
+        #sp-calendar-wrapper .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            padding: 20px 0;
+        }
+
+        /* Responsividad */
+        @media (max-width: 1100px) {
+            #sp-calendar-wrapper .calendar-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 800px) {
+            #sp-calendar-wrapper .calendar-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 500px) {
+            #sp-calendar-wrapper .calendar-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Meses */
+        #sp-calendar-wrapper .month {
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+        }
+
+        #sp-calendar-wrapper .month-name {
+            text-align: center;
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 10px;
+            text-transform: capitalize;
+            color: #2a2a2a;
+        }
+
+        /* Días */
+        #sp-calendar-wrapper .days-header,
+        #sp-calendar-wrapper .days-body {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+        }
+
+        #sp-calendar-wrapper .day-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 5px;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 4px;
+        }
+
+        #sp-calendar-wrapper .day {
+            height: 30px;
+            width: 30px;
+            margin: 2px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        #sp-calendar-wrapper .day.empty { pointer-events: none; }
+        #sp-calendar-wrapper .day.grey { color: #ccc; }
+
+        /* ----- ESTILOS DE FESTIVOS ----- */
+        #sp-calendar-wrapper .festivo {
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        #sp-calendar-wrapper .festivo:hover {
+            transform: scale(1.2);
+            z-index: 5;
+        }
+
+        /* Tipos de marcadores */
+        .sp-type-nacional { background-color: var(--c-nacional); color: #fff !important; }
+
+        /* Anillos simples */
+        .sp-ring-madrid    { border: 2px solid var(--c-madrid); }
+        .sp-ring-barcelona { border: 2px solid var(--c-barcelona); }
+        .sp-ring-malaga    { border: 2px solid var(--c-malaga); }
+        .sp-ring-oviedo    { border: 2px solid var(--c-oviedo); }
+        .sp-ring-sevilla   { border: 2px solid var(--c-sevilla); }
+
+        /* Anillos Múltiples (Gradientes) */
+        .sp-multi-ring {
+            border: 2px solid transparent;
+            background-clip: padding-box, border-box;
+            background-origin: padding-box, border-box;
+        }
+
+        /* Mixes */
+        .sp-mix-mal-sev {
+            background-image: linear-gradient(#fff, #fff), conic-gradient(var(--c-malaga) 0% 50%, var(--c-sevilla) 50% 100%);
+        }
+        .sp-mix-ovi-mal {
+            background-image: linear-gradient(#fff, #fff), conic-gradient(var(--c-oviedo) 0% 50%, var(--c-malaga) 50% 100%);
+        }
+        .sp-mix-group-4 {
+            background-image: linear-gradient(#fff, #fff), 
+                              conic-gradient(var(--c-madrid) 0deg 90deg, 
+                                             var(--c-oviedo) 90deg 180deg, 
+                                             var(--c-malaga) 180deg 270deg,
+                                             var(--c-sevilla) 270deg 360deg);
+        }
+
+        /* Tooltip Flotante (MODIFICADO) */
+        #sp-calendar-tooltip {
+            position: fixed;
+            background: #ffffff; /* Fondo Blanco */
+            color: #444;         /* Texto oscuro para leerse sobre blanco */
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.1s;
+            z-index: 9999;
+            /* Sombra y borde para resaltar sobre fondo blanco */
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15); 
+            border: 1px solid #eee;
+            max-width: 220px;
+            text-align: center;
+        }
+        #sp-calendar-tooltip strong {
+            display: block;
+            color: #F39433; /* Color Naranja Solicitado */
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+        #sp-calendar-tooltip.visible { opacity: 1; }
+
+        /* Leyenda */
+        .sp-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            margin-top: 10px;
+        }
+        .sp-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #555;
+        }
+        .sp-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        
+        .l-nac { background: var(--c-nacional); }
+        .l-bcn { border: 2px solid var(--c-barcelona); }
+        .l-mad { border: 2px solid var(--c-madrid); }
+        .l-mal { border: 2px solid var(--c-malaga); }
+        .l-ovi { border: 2px solid var(--c-oviedo); }
+        .l-sev { border: 2px solid var(--c-sevilla); }
+
+    </style>
+
+    <div id="sp-calendar-container" class="calendar-grid"></div>
+
+    <div class="sp-legend">
+        <div class="sp-legend-item"><span class="sp-dot l-nac"></span>Nacional</div>
+        <div class="sp-legend-item"><span class="sp-dot l-bcn"></span>Barcelona</div>
+        <div class="sp-legend-item"><span class="sp-dot l-mad"></span>Madrid</div>
+        <div class="sp-legend-item"><span class="sp-dot l-mal"></span>Málaga</div>
+        <div class="sp-legend-item"><span class="sp-dot l-ovi"></span>Oviedo</div>
+        <div class="sp-legend-item"><span class="sp-dot l-sev"></span>Sevilla</div>
+    </div>
+
+    <div id="sp-calendar-tooltip"></div>
+
+    <script>
+    (function() { 
+        const year = 2026;
+        const container = document.getElementById('sp-calendar-container');
+        const tooltip = document.getElementById('sp-calendar-tooltip');
+        
+        const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        const dayNames = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sa", "Do"];
+
+        const holidays = {
+            "0-1":  { title: "Año Nuevo", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "0-6":  { title: "Reyes", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "1-28": { title: "Día de Andalucía", loc: "Málaga, Sevilla", css: "sp-multi-ring sp-mix-mal-sev" },
+            "3-2":  { title: "Jueves Santo", loc: "Madrid, Oviedo, Málaga, Sevilla", css: "sp-multi-ring sp-mix-group-4" },
+            "3-3":  { title: "Viernes Santo", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "3-6":  { title: "Lunes de Pascua", loc: "Barcelona", css: "sp-ring-barcelona" },
+            "3-22": { title: "Miércoles de Feria", loc: "Sevilla", css: "sp-ring-sevilla" },
+            "4-1":  { title: "Fiesta del Trabajo", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "4-2":  { title: "Fiesta de la Comunidad", loc: "Madrid", css: "sp-ring-madrid" },
+            "4-15": { title: "San Isidro", loc: "Madrid", css: "sp-ring-madrid" },
+            "4-25": { title: "Pascua Granada", loc: "Barcelona", css: "sp-ring-barcelona" },
+            "4-26": { title: "Martes de Campo", loc: "Oviedo", css: "sp-ring-oviedo" },
+            "5-4":  { title: "Corpus Christi", loc: "Sevilla", css: "sp-ring-sevilla" },
+            "5-24": { title: "San Juan", loc: "Barcelona", css: "sp-ring-barcelona" },
+            "7-15": { title: "Asunción de la Virgen", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "7-19": { title: "Toma de Málaga", loc: "Málaga", css: "sp-ring-malaga" },
+            "8-8":  { title: "Día de Asturias", loc: "Oviedo, Málaga", css: "sp-multi-ring sp-mix-ovi-mal" },
+            "8-11": { title: "La Diada", loc: "Barcelona", css: "sp-ring-barcelona" },
+            "8-21": { title: "San Mateo", loc: "Oviedo", css: "sp-ring-oviedo" },
+            "8-24": { title: "La Mercè", loc: "Barcelona", css: "sp-ring-barcelona" },
+            "9-12": { title: "Fiesta Nacional", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "10-2": { title: "Traslado Todos los Santos", loc: "Madrid, Oviedo, Málaga, Sevilla", css: "sp-multi-ring sp-mix-group-4" },
+            "10-9": { title: "La Almudena", loc: "Madrid", css: "sp-ring-madrid" },
+            "11-7": { title: "Traslado Constitución", loc: "Madrid, Oviedo, Málaga, Sevilla", css: "sp-multi-ring sp-mix-group-4" },
+            "11-8": { title: "Inmaculada Concepción", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "11-25": { title: "Natividad del Señor", loc: "TODAS (Nacional)", css: "sp-type-nacional" },
+            "11-26": { title: "San Esteban", loc: "Barcelona", css: "sp-ring-barcelona" }
+        };
+
+        function renderCalendar() {
+            container.innerHTML = ''; 
+            months.forEach((monthName, monthIndex) => {
+                const monthDiv = document.createElement('div');
+                monthDiv.className = 'month';
+
+                const title = document.createElement('div');
+                title.className = 'month-name';
+                title.textContent = monthName;
+                monthDiv.appendChild(title);
+
+                const headerGrid = document.createElement('div');
+                headerGrid.className = 'days-header';
+                dayNames.forEach(d => {
+                    const l = document.createElement('div');
+                    l.className = 'day-label';
+                    l.textContent = d;
+                    headerGrid.appendChild(l);
+                });
+                monthDiv.appendChild(headerGrid);
+
+                const bodyGrid = document.createElement('div');
+                bodyGrid.className = 'days-body';
+
+                const date = new Date(year, monthIndex, 1);
+                let startDay = date.getDay() - 1; 
+                if (startDay === -1) startDay = 6; 
+                const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+                const daysPrev = new Date(year, monthIndex, 0).getDate();
+
+                for (let i = 0; i < startDay; i++) {
+                    const d = document.createElement('div');
+                    d.className = 'day grey';
+                    d.textContent = daysPrev - startDay + 1 + i;
+                    bodyGrid.appendChild(d);
+                }
+
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const d = document.createElement('div');
+                    d.className = 'day';
+                    d.textContent = i;
+                    
+                    const key = `${monthIndex}-${i}`;
+                    if (holidays[key]) {
+                        d.classList.add('festivo');
+                        holidays[key].css.split(' ').forEach(c => d.classList.add(c));
+                        
+                        d.addEventListener('mouseenter', (e) => showTip(e, holidays[key]));
+                        d.addEventListener('mouseleave', hideTip);
+                        d.addEventListener('mousemove', moveTip);
+                    }
+                    bodyGrid.appendChild(d);
+                }
+                
+                const used = startDay + daysInMonth;
+                const remaining = (used <= 35) ? 35 - used : 42 - used; 
+                if (remaining > 0) {
+                     for (let i = 1; i <= remaining; i++) {
+                        const d = document.createElement('div');
+                        d.className = 'day grey empty';
+                        d.textContent = i;
+                        bodyGrid.appendChild(d);
+                    }
+                }
+
+                monthDiv.appendChild(bodyGrid);
+                container.appendChild(monthDiv);
+            });
+        }
+
+        function showTip(e, data) {
+            tooltip.innerHTML = `<strong>${data.title}</strong>${data.loc}`;
+            tooltip.classList.add('visible');
+            moveTip(e);
+        }
+
+        function hideTip() { tooltip.classList.remove('visible'); }
+
+        function moveTip(e) {
+            const x = e.clientX;
+            const y = e.clientY;
+            tooltip.style.left = (x + 10) + 'px';
+            tooltip.style.top = (y + 10) + 'px';
+        }
+
+        renderCalendar();
+    })();
+    </script>
+</div>
